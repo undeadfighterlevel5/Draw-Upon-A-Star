@@ -47,7 +47,7 @@ h1 .spark{color:var(--gold);font-size:.55em;vertical-align:middle;text-shadow:0 
   animation:twinkle 2.2s ease-in-out infinite}
 @keyframes twinkle{0%,100%{opacity:.35;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}
 .card .lbl{font-family:var(--fT);font-size:clamp(20px,3.2vh,28px);color:var(--lavD);position:absolute;top:1.2vh}
-.word{font-family:var(--fB);font-weight:700;font-size:clamp(30px,7vh,60px);line-height:1.05;word-break:break-word;color:var(--royal);
+.word{font-family:var(--fB);font-weight:700;font-size:clamp(30px,7vh,60px);line-height:1.05;width:100%;word-break:keep-all;overflow-wrap:normal;hyphens:none;color:var(--royal);
   text-shadow:0 2px 0 #fff,0 4px 0 rgba(61,50,168,.25),0 0 18px rgba(184,168,242,.6);transition:filter .2s}
 .word.pop{animation:pop .45s cubic-bezier(.2,1.6,.4,1)}
 @keyframes pop{0%{transform:scale(.4);opacity:0;filter:blur(6px)}100%{transform:none;opacity:1;filter:none}}
@@ -171,7 +171,7 @@ let log = [], remaining = ROUND_MS, endAt = 0, running = false, playing = false,
 function nextWord(){
   if (!deck.length){ deck = shuffle([...WORDS]); toast('✨ All words used — deck reshuffled!'); }
   current = deck.shift(); save();
-  const w = $('word'); w.textContent = current; w.classList.remove('pop'); void w.offsetWidth; w.classList.add('pop'); fitWord();
+  const w = $('word'); setWord(current); w.classList.remove('pop'); void w.offsetWidth; w.classList.add('pop'); fitWord();
   const n = log.filter(x=>x.r==='got').length;
   $('cnt').textContent = n ? `${n} guessed` : '';
   updateDeck();
@@ -239,8 +239,20 @@ function finishRound(expired=false){
 }
 
 /* ---------- shrink-to-fit so nothing ever scrolls ---------- */
-function fitWord(){ const w=$('word'), c=$('card'); w.style.fontSize=''; let fs=parseFloat(getComputedStyle(w).fontSize);
-  while((w.scrollHeight > c.clientHeight*0.7 || w.scrollWidth > c.clientWidth*0.92) && fs>16){ fs-=2; w.style.fontSize=fs+'px'; } }
+// Each word is its own no-wrap block, so lines can only break at spaces (never inside a word or at a hyphen).
+function setWord(text){
+  const w=$('word'); w.textContent='';
+  text.split(' ').forEach((part,i)=>{ if(i) w.appendChild(document.createTextNode(' '));
+    const sp=document.createElement('span'); sp.style.whiteSpace='nowrap'; sp.textContent=part; w.appendChild(sp); });
+}
+function fitWord(){
+  // Shrink until the longest single word fits on one line and the whole phrase fits the card.
+  // Phrases may wrap between words, never inside a word.
+  const w=$('word'), c=$('card'); w.style.fontSize='';
+  let fs=parseFloat(getComputedStyle(w).fontSize);
+  const fits=()=> w.scrollWidth <= w.clientWidth+1 && w.scrollHeight <= c.clientHeight*0.7;
+  while(!fits() && fs>12){ fs-=1; w.style.fontSize=fs+'px'; }
+}
 let lastN = 0;
 function fitList(n){ if(n!==undefined) lastN=n; const l=$('list');
   l.style.columns = lastN>30 ? 3 : lastN>8 ? 2 : 1;
